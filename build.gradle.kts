@@ -81,6 +81,9 @@ dependencies {
         modImplementation("org.polyfrost.oneconfig:$minecraftVersion-ornithe:$oneconfigVersion")
         modImplementation("org.polyfrost:mod-api-fabric:$hypixelModApiVersion+build.2+mc$minecraftVersion")
         modImplementation("com.terraformersmc:modmenu:$modMenuVersion+mc$minecraftVersion")
+
+        testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
+        testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")
     } else {
         implementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
         implementation("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")
@@ -146,4 +149,8 @@ tasks.jar {
     from("LICENSE") {
         rename("LICENSE", "LICENSE_$archiveName")
     }
+}
+
+tasks.test {
+    useJUnitPlatform()
 }

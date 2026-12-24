@@ -19,6 +19,13 @@ object HyBedWarsConfig : Config(
         "teammateArrows" to listOf("teammateArrowsThroughWalls", "teammateArrowSize", "teammateArrowCustomColor"),
         "teammateArrowCustomColor" to listOf("teammateArrowColor"),
         "teammateDeathSound" to listOf("teammateDeathSoundType"),
+        "interactionPriority" to listOf(
+            "interactionPriorityBedwarsOnly",
+            "prioritizeChests",
+            "prioritizeShopNpcs",
+            "deprioritizeOtherContainers",
+        ),
+        "prioritizeChests" to listOf("autoSwitchChestSlot"),
     )
 
     fun register() {
@@ -276,6 +283,59 @@ object HyBedWarsConfig : Config(
         subcategory = SUBCATEGORY_HEARTS
     )
     var hardcoreHearts = true
+
+
+    private const val CATEGORY_INTERACTIONS = "Interactions"
+
+    private const val SUBCATEGORY_RIGHT_CLICK_PRIORITY = "Right-Click Priority"
+
+    @Switch(
+        title = "Enable Right-Click Priority",
+        description = "Protect chests, ender chests, and shop NPCs from held items, and prefer held items over decorative containers.",
+        category = CATEGORY_INTERACTIONS,
+        subcategory = SUBCATEGORY_RIGHT_CLICK_PRIORITY
+    )
+    var interactionPriority = true
+
+    @Checkbox(
+        title = "Only in BedWars",
+        description = "Only apply right-click priority during BedWars games.",
+        category = CATEGORY_INTERACTIONS,
+        subcategory = SUBCATEGORY_RIGHT_CLICK_PRIORITY
+    )
+    var interactionPriorityBedwarsOnly = true
+
+    @Switch(
+        title = "Block Chests With Throwables",
+        description = "Block right-clicking chests and ender chests while holding throwables or deployables (fireballs, spawn eggs, bedbugs, bridge eggs, pop-up towers), and prevent other held items from firing.",
+        category = CATEGORY_INTERACTIONS,
+        subcategory = SUBCATEGORY_RIGHT_CLICK_PRIORITY
+    )
+    var prioritizeChests = true
+
+    @Switch(
+        title = "Auto-Switch Slot for Chests",
+        description = "Switch to a safe hotbar slot before opening a chest while holding a throwable or deployable. Falls back to blocking if no safe slot is available.",
+        category = CATEGORY_INTERACTIONS,
+        subcategory = SUBCATEGORY_RIGHT_CLICK_PRIORITY
+    )
+    var autoSwitchChestSlot = false
+
+    @Switch(
+        title = "Prioritize Shop NPCs",
+        description = "Prevent held items from firing when right-clicking BedWars shop NPCs.",
+        category = CATEGORY_INTERACTIONS,
+        subcategory = SUBCATEGORY_RIGHT_CLICK_PRIORITY
+    )
+    var prioritizeShopNpcs = true
+
+    @Switch(
+        title = "Deprioritize Other Containers",
+        description = "Use held items instead of opening decorative containers (crafting tables, furnaces, anvils, hoppers, etc.). Hold Shift with a block to place against them.",
+        category = CATEGORY_INTERACTIONS,
+        subcategory = SUBCATEGORY_RIGHT_CLICK_PRIORITY
+    )
+    var deprioritizeOtherContainers = true
 
 
     private const val CATEGORY_DEBUG = "Debug"
