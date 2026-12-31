@@ -5,6 +5,7 @@ import org.polyfrost.oneconfig.api.config.v1.Config
 import org.polyfrost.oneconfig.api.config.v1.annotations.*
 //? if 1.8.9
 import tomeko.hybedwars.restylers.ColoredBeds
+import tomeko.hybedwars.restylers.HeightLimitRenderer
 import tomeko.hybedwars.utils.Constants
 import tomeko.hybedwars.utils.NotifySounds
 
@@ -19,6 +20,11 @@ object HyBedWarsConfig : Config(
         "teammateArrows" to listOf("teammateArrowsThroughWalls", "teammateArrowSize", "teammateArrowCustomColor"),
         "teammateArrowCustomColor" to listOf("teammateArrowColor"),
         "teammateDeathSound" to listOf("teammateDeathSoundType"),
+        "heightOverlay" to listOf(
+            "heightOverlayOpacity",
+            "heightOverlayBlocks",
+            "autoLearnHeightLimit",
+        ),
         "interactionPriority" to listOf(
             "interactionPriorityBedwarsOnly",
             "prioritizeChests",
@@ -45,6 +51,7 @@ object HyBedWarsConfig : Config(
 
         //? if 1.8.9
         addCallback("coloredBeds") { ColoredBeds.reloadRenderers() }
+        addCallback("heightOverlayBlocks") { HeightLimitRenderer.invalidateCache() }
         addCallback("blockNotifySound") { NotifySounds.play(blockNotifySound, survivalOnly = false) }
         addCallback("teammateDeathSoundType") { NotifySounds.play(teammateDeathSoundType, survivalOnly = false) }
     }
@@ -258,6 +265,23 @@ object HyBedWarsConfig : Config(
         subcategory = SUBCATEGORY_HEIGHT_OVERLAY
     )
     var heightOverlayOpacity = 67
+
+    @Dropdown(
+        title = "Blocks",
+        description = "Which blocks to darken at the height limit.",
+        options = ["BedWars Blocks", "Wool Only", "All Solid Blocks"],
+        category = CATEGORY_RESTYLERS,
+        subcategory = SUBCATEGORY_HEIGHT_OVERLAY
+    )
+    var heightOverlayBlocks = 0
+
+    @Switch(
+        title = "Auto-Learn Height Limits",
+        description = "Save a map's height limit when the server blocks placement at the ceiling.",
+        category = CATEGORY_RESTYLERS,
+        subcategory = SUBCATEGORY_HEIGHT_OVERLAY
+    )
+    var autoLearnHeightLimit = true
 
 
     //? if 1.8.9

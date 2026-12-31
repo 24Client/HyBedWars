@@ -1,6 +1,7 @@
 package tomeko.hybedwars.restylers
 
 //? if 1.8.9 {
+import net.minecraft.block.Block
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.WorldClient
 import net.minecraft.client.renderer.GlStateManager
@@ -38,7 +39,7 @@ object HeightLimitRenderer {
     private const val RADIUS = 128
 
     private const val CHUNK_SHIFT = 4
-    private const val CHUNK_BUILD_BUDGET_PER_TICK = 4
+    private const val CHUNK_BUILD_BUDGET_PER_TICK = 12
     private const val CHUNK_EVICT_BUFFER = 48
 
     private const val FACE_TOP = 0
@@ -81,6 +82,39 @@ object HeightLimitRenderer {
 
     private var wasActive = false
 
+    @Volatile
+    private var forceInvalidate = false
+
+    fun invalidateCache() {
+        forceInvalidate = true
+    }
+
+    private fun shouldRender(): Boolean {
+        if (!HyBedWarsConfig.enabled) return false
+        if (HyBedWarsConfig.debugModeEnabled) return true
+        if (!HyBedWarsConfig.heightOverlay || HyBedWarsConfig.heightOverlayOpacity <= 0) return false
+        return LocationPackets.isHeightLimitActive() || HeightLimitData.hasManualOrSessionOverride()
+    }
+
+    //? if 1.8.9 {
+    private fun isTargetBlock(block: Block): Boolean {
+        return when (HyBedWarsConfig.heightOverlayBlocks) {
+            1 -> block == Blocks.wool
+            2 -> block != Blocks.air && block.isOpaqueCube
+            else -> block == Blocks.wool ||
+                block == Blocks.stained_hardened_clay ||
+                block == Blocks.hardened_clay ||
+                block == Blocks.planks ||
+                block == Blocks.end_stone ||
+                block == Blocks.sandstone ||
+                block == Blocks.glass ||
+                block == Blocks.stained_glass ||
+                block == Blocks.obsidian ||
+                block == Blocks.sponge
+        }
+    }
+    //?}
+
     private fun chunkKey(cx: Int, cz: Int): Long {
         return (cx.toLong() shl 32) or (cz.toLong() and 0xFFFFFFFFL)
     }
@@ -122,6 +156,7 @@ object HeightLimitRenderer {
     private fun clearCache() {
         chunkMap.clear()
         buildQueue.clear()
+        dirtyKeys.clear()
 
         cachedMapName = null
         cachedTargetY = Int.MIN_VALUE
@@ -136,7 +171,12 @@ object HeightLimitRenderer {
     }
 
     private fun onClientTick() {
-        if (!HyBedWarsConfig.debugModeEnabled && (!HyBedWarsConfig.heightOverlay || !LocationPackets.inBedwars)) {
+        if (forceInvalidate) {
+            clearCache()
+            forceInvalidate = false
+        }
+
+        if (!shouldRender()) {
             if (wasActive) {
                 clearCache()
             }
@@ -248,7 +288,6 @@ object HeightLimitRenderer {
     private fun markDirty(cx: Int, cz: Int) {
         val key = chunkKey(cx, cz)
         val cache = chunkMap[key] ?: return
-        if (!cache.built) return
         if (!cache.dirty) {
             cache.dirty = true
             dirtyKeys.add(key)
@@ -303,10 +342,10 @@ object HeightLimitRenderer {
                 val pos = BlockPos(wx, targetY, wz)
                 val state = level.getBlockState(pos)
 
-                haloAir[haloIndex] = level.isAirBlock(pos)
+                haloAir[haloIndex] = !state.block.isOpaqueCube
 
                 if (dx in 0..15 && dz in 0..15) {
-                    correctBlock[dx * 16 + dz] = state.block == Blocks.wool
+                    correctBlock[dx * 16 + dz] = isTargetBlock(state.block)
                 }
                 //?} else {
                 /*mutablePos.set(wx, targetY, wz)
@@ -383,11 +422,11 @@ object HeightLimitRenderer {
                 val abovePos = BlockPos(baseX + lx, targetY + 1, baseZ + lz)
                 val belowPos = BlockPos(baseX + lx, targetY - 1, baseZ + lz)
 
-                if (level.isAirBlock(abovePos)) {
+                if (!level.getBlockState(abovePos).block.isOpaqueCube) {
                     topMask[index] = true
                 }
 
-                if (level.isAirBlock(belowPos)) {
+                if (!level.getBlockState(belowPos).block.isOpaqueCube) {
                     bottomMask[index] = true
                 }
                 //?} else {
@@ -588,8 +627,13 @@ object HeightLimitRenderer {
         /*context: LevelSubmitContext
         *///?}
     ) {
-        if (!HyBedWarsConfig.debugModeEnabled && (!HyBedWarsConfig.heightOverlay || !LocationPackets.inBedwars)) {
+        if (!shouldRender()) {
             return
+        }
+
+        if (forceInvalidate) {
+            clearCache()
+            forceInvalidate = false
         }
 
         val mc =
@@ -615,11 +659,9 @@ object HeightLimitRenderer {
             *///?}
                 ?: return
 
-        val compMC = LocationPackets.onCompMC && LocationPackets.inGame
-        val map = if (compMC) "CompMC" else LocationPackets.currentMapName ?: return
-        val limits = if (compMC) HeightLimitData.COMPMC_LIMITS else HeightLimitData.getBedwarsLimits(map)
-        if (!HyBedWarsConfig.debugModeEnabled && limits == null) return
-        val targetY = if (HyBedWarsConfig.debugModeEnabled) HyBedWarsConfig.debugModeHeight else limits!!.maxBuild - 1
+        val resolved = HeightLimitData.resolveCurrentLimit() ?: return
+        val map = resolved.key
+        val targetY = resolved.maxBuild - 1
 
         //? if 1.8.9 {
         val partialTicks = event.partialTicks
@@ -693,10 +735,16 @@ object HeightLimitRenderer {
         )
 
         GlStateManager.disableTexture2D()
+        GlStateManager.disableLighting()
+        GlStateManager.disableAlpha()
+        GlStateManager.disableFog()
+        GlStateManager.enableDepth()
+        GlStateManager.depthMask(false)
         GlStateManager.disableCull()
+        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f)
 
-        GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL)
-        GL11.glPolygonOffset(-1.0f, -1.0f)
+        GlStateManager.enablePolygonOffset()
+        GlStateManager.doPolygonOffset(-2.0f, -2.0f)
 
         buffer.begin(
             GL11.GL_QUADS,
@@ -714,13 +762,16 @@ object HeightLimitRenderer {
 
         tessellator.draw()
 
-        GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL)
+        GlStateManager.doPolygonOffset(0.0f, 0.0f)
+        GlStateManager.disablePolygonOffset()
 
         buffer.setTranslation(0.0, 0.0, 0.0)
 
         GlStateManager.enableCull()
+        GlStateManager.enableAlpha()
         GlStateManager.enableTexture2D()
         GlStateManager.disableBlend()
+        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f)
 
         GlStateManager.popMatrix()
         //?} else {
@@ -815,6 +866,7 @@ object HeightLimitRenderer {
         val minCz = (playerZ - RADIUS) shr CHUNK_SHIFT
         val maxCz = (playerZ + RADIUS) shr CHUNK_SHIFT
 
+        val newChunks = ArrayList<ChunkCache>()
         for (cx in minCx..maxCx) {
             for (cz in minCz..maxCz) {
                 val key = chunkKey(cx, cz)
@@ -823,9 +875,27 @@ object HeightLimitRenderer {
                     continue
                 }
 
-                chunkMap[key] = ChunkCache(cx, cz)
-                buildQueue.addLast(key)
-                chunkMap[key]?.queued = true
+                val cache = ChunkCache(cx, cz)
+                chunkMap[key] = cache
+                newChunks.add(cache)
+            }
+        }
+
+        if (newChunks.isNotEmpty()) {
+            newChunks.sortBy { cache ->
+                val dx = cache.cx - playerChunkX
+                val dz = cache.cz - playerChunkZ
+                dx * dx + dz * dz
+            }
+            for (cache in newChunks) {
+                val dx = cache.cx - playerChunkX
+                val dz = cache.cz - playerChunkZ
+                if (dx in -1..1 && dz in -1..1) {
+                    buildChunk(cache, level, targetY)
+                } else {
+                    cache.queued = true
+                    buildQueue.addLast(chunkKey(cache.cx, cache.cz))
+                }
             }
         }
 

@@ -99,16 +99,7 @@ class HeightLimitHUD : TextHud(
             .replace("{left}", blocks.toString())
     }
 
-    private fun maxBuildY(): Int? {
-        if (HyBedWarsConfig.debugModeEnabled) return HyBedWarsConfig.debugModeHeight + 1
-
-        if (LocationPackets.onCompMC) {
-            return if (LocationPackets.inGame) HeightLimitData.COMPMC_LIMITS.maxBuild else null
-        }
-
-        val map = LocationPackets.currentMapName ?: return null
-        return HeightLimitData.getBedwarsLimits(map)?.maxBuild
-    }
+    private fun maxBuildY(): Int? = HeightLimitData.resolveCurrentLimit()?.maxBuild
 
     private fun feetY(): Int? {
         val mc =
@@ -147,18 +138,21 @@ class HeightLimitHUD : TextHud(
         }
     }
 
+    private fun isActiveInCurrentWorld(): Boolean =
+        HyBedWarsConfig.debugModeEnabled ||
+            LocationPackets.isHeightLimitActive() ||
+            HeightLimitData.hasManualOrSessionOverride() ||
+            showOutsideBedWarsGame
+
     override fun getText(): String? {
         val example = example
-        if (!example && !HyBedWarsConfig.debugModeEnabled && !LocationPackets.inBedwars && !showOutsideBedWarsGame) return null
+        if (!example && !isActiveInCurrentWorld()) return null
         return value(example)
     }
 
     override fun update(): Boolean {
         val example = example
-        val value =
-            if (example || HyBedWarsConfig.debugModeEnabled || LocationPackets.inBedwars || showOutsideBedWarsGame) value(
-                example
-            ) else null
+        val value = if (example || isActiveInCurrentWorld()) value(example) else null
         visibleState.value = value != null
 
         // OneConfig's text renderer ignores § color codes, so a colored value is drawn as its own piece

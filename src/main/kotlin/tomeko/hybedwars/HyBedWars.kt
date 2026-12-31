@@ -36,6 +36,8 @@ class HyBedWars
 
         HeightLimitData.register()
         HeightLimitRenderer.register()
+        //? if 1.8.9
+        HeightLimitLearner.register()
 
         ResourcesHUD.register()
         UpgradesHUD.register()

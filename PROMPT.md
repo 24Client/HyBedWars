@@ -26,3 +26,16 @@ Add an item-agnostic 3-tier right-click interaction priority system to `HyBedWar
   - Prioritize Shop NPCs (default `true`)
   - Deprioritize Other Containers (default `true`)
 - Add unit tests covering the priority decision matrix, safe hotbar slot selection, Compact Pop-up Tower recognition, and shop hologram recognition.
+
+---
+
+# Feature Prompt: Height Overlay Fixes, Multi-Mode Support, Auto-Learning & `/hybedwars height`
+
+Fix the 1.8.9 height overlay and keep `HeightLimitRenderer` and `HeightLimitHUD` synchronized across Dream modes, BedWars Duels, Bed Rush Duels, Hypixel BedWars Practice, CompMC, `bedwarspractice.club`, and manual overrides.
+
+- **Renderer fixes:** Reset 1.8.9 OpenGL state around overlay rendering (`disableLighting`, `disableAlpha`, `disableFog`, `enableDepth`, `depthMask(false)`, `color(1f, 1f, 1f, 1f)`, and `GlStateManager` polygon offset), sort newly queued chunks nearest-first and build the player's 3×3 chunks immediately, allow dirty hints on unbuilt chunks, cull against opaque blocks instead of air only, and make `Debug Mode` work without a Hypixel map name.
+- **Block filter config:** Add `Blocks` dropdown (`BedWars Blocks` default, `Wool Only`, `All Solid Blocks`) and `Auto-Learn Height Limits` switch (default `true`) under `Restylers -> Height Overlay`.
+- **Multi-mode & server detection:** Match `mode?.startsWith("BEDWARS_")` in addition to `serverType == "Bed Wars"`, parse Hypixel Practice sub-modes from the scoreboard, and detect `bedwarspractice.club` (including subdomains/ports) with lobby/mode/map scoreboard parsing.
+- **Auto-learning & persistent storage:** Track recent `ItemBlock` placement attempts and detect server height-limit rejection messages across both chat and actionbar packets (excluding player chat and downward limits), saving learned limits locally to `config/hybedwars_height_limits.json` without overwriting explicit manual overrides.
+- **Manual override command:** Add `/hybedwars height`, `/hybedwars height <y>`, `/hybedwars height here`, `/hybedwars height clear`, and `/hybedwars height list`.
+- **Unit tests:** Cover `ScoreboardLocationParser`, `HeightLimitStore`, and `HeightLimitLearner`.

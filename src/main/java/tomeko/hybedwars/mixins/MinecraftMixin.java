@@ -24,6 +24,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import tomeko.hybedwars.event.ClientTickEvents;
 import tomeko.hybedwars.interactions.InteractionPriority;
+import tomeko.hybedwars.restylers.HeightLimitLearner;
 
 @Mixin(Minecraft.class)
 abstract class MinecraftMixin {
@@ -101,14 +102,19 @@ abstract class MinecraftMixin {
             Vec3 hitVec,
             Operation<Boolean> original
     ) {
+        boolean holdingItem = heldItem != null;
+        boolean holdingBlock = holdingItem && heldItem.getItem() instanceof ItemBlock;
+
         if (!InteractionPriority.isActive()) {
+            if (holdingBlock) {
+                BlockPos placedPos = world.getBlockState(pos).getBlock().isReplaceable(world, pos) ? pos : pos.offset(side);
+                HeightLimitLearner.recordBlockPlacementAttempt(placedPos.getY());
+            }
             return original.call(controller, player, world, heldItem, pos, side, hitVec);
         }
 
         Block block = world.getBlockState(pos).getBlock();
         InteractionPriority.BlockTier tier = InteractionPriority.classifyBlock(block);
-        boolean holdingItem = heldItem != null;
-        boolean holdingBlock = holdingItem && heldItem.getItem() instanceof ItemBlock;
         boolean holdingBlockClickHazard = InteractionPriority.isBlockClickHazardItem(heldItem);
         InteractionPriority.BlockClickDecision decision = InteractionPriority.decideBlockClick(
                 tier,
@@ -121,6 +127,10 @@ abstract class MinecraftMixin {
 
         if (decision == InteractionPriority.BlockClickDecision.OPEN_PRIORITY_NO_FALLTHROUGH) {
             this.hybedwars$suppressItemUse = true;
+            if (holdingBlock) {
+                BlockPos placedPos = block.isReplaceable(world, pos) ? pos : pos.offset(side);
+                HeightLimitLearner.recordBlockPlacementAttempt(placedPos.getY());
+            }
             return original.call(controller, player, world, heldItem, pos, side, hitVec);
         } else if (decision == InteractionPriority.BlockClickDecision.SWITCH_SLOT_AND_OPEN) {
             this.hybedwars$suppressItemUse = true;
@@ -136,6 +146,10 @@ abstract class MinecraftMixin {
             return false;
         } else if (decision == InteractionPriority.BlockClickDecision.SKIP_BLOCK_USE_ITEM) {
             return false;
+        }
+        if (holdingBlock) {
+            BlockPos placedPos = block.isReplaceable(world, pos) ? pos : pos.offset(side);
+            HeightLimitLearner.recordBlockPlacementAttempt(placedPos.getY());
         }
         return original.call(controller, player, world, heldItem, pos, side, hitVec);
     }

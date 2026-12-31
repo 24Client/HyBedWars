@@ -3,6 +3,7 @@ package tomeko.hybedwars.mixins;
 //? if 1.8.9 {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.gui.GuiIngame;
 import net.minecraft.client.gui.GuiNewChat;
 import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.util.IChatComponent;
@@ -16,6 +17,12 @@ abstract class NetHandlerPlayClientMixin {
     private void hybedwars$onChat(GuiNewChat chat, IChatComponent message, Operation<Void> original) {
         message = hybedwars$process(message, false);
         if (message != null) original.call(chat, message);
+    }
+
+    @WrapOperation(method = "handleChat", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiIngame;setRecordPlaying(Lnet/minecraft/util/IChatComponent;Z)V"))
+    private void hybedwars$onActionBar(GuiIngame ingame, IChatComponent message, boolean isPlaying, Operation<Void> original) {
+        message = hybedwars$process(message, true);
+        if (message != null) original.call(ingame, message, isPlaying);
     }
 
     private static IChatComponent hybedwars$process(IChatComponent message, boolean overlay) {
